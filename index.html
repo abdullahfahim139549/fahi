@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BGOI - Boga Group of Industries</title>
+  <link rel="icon" href="https://bgoibd.vercel.app/logo.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <style>
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-20px); }
+    }
+    .animate-float { animation: float 3s ease-in-out infinite; }
+    .glass { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    * { transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+    ::-webkit-scrollbar { width: 10px; }
+    ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); }
+    ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.5); border-radius: 5px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.7); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 1s linear infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  </style>
+</head>
+<body class="bg-gray-950 text-white min-h-screen overflow-x-hidden">
+  <!-- Starfield Background -->
+  <div id="starfield" class="fixed inset-0 z-0"></div>
+  
+  <!-- Loader -->
+  <div id="loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gray-950">
+    <div class="relative">
+      <img src="https://bgoibd.vercel.app/logo.png" alt="BGOI Logo" class="w-32 h-32 animate-pulse">
+      <div class="absolute inset-0 rounded-full border-4 border-purple-500 border-t-transparent animate-spin"></div>
+    </div>
+    <div class="mt-8 w-64 h-2 bg-gray-800 rounded-full overflow-hidden">
+      <div id="progress-bar" class="h-full bg-gradient-to-r from-purple-500 to-blue-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+    </div>
+    <p class="mt-4 text-gray-400">Loading BGOI...</p>
+  </div>
+
+  <!-- Auth Form -->
+  <div id="auth-container" class="hidden relative z-10 min-h-screen flex items-center justify-center p-4">
+    <div class="glass w-full max-w-md p-8 rounded-2xl space-y-6 backdrop-blur-xl bg-white/5 border border-white/10">
+      <div class="flex justify-center mb-6">
+        <img src="https://bgoibd.vercel.app/logo.png" alt="BGOI Logo" class="w-24 h-24 animate-float">
+      </div>
+
+      <div class="text-center space-y-2">
+        <h1 class="text-3xl font-bold bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
+          Welcome to BGOI
+        </h1>
+        <p class="text-gray-400" id="auth-subtitle">Sign in to continue</p>
+      </div>
+
+      <form id="auth-form" class="space-y-4">
+        <input
+          type="email"
+          id="email"
+          placeholder="Email"
+          required
+          class="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+        />
+        
+        <input
+          type="password"
+          id="password"
+          placeholder="Password"
+          required
+          minlength="6"
+          class="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500"
+        />
+
+        <div id="turnstile-widget" class="flex justify-center min-h-[65px]"></div>
+
+        <button
+          type="submit"
+          id="auth-button"
+          class="w-full px-4 py-3 rounded-lg bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white font-semibold transition-all disabled:opacity-50"
+        >
+          Sign In
+        </button>
+      </form>
+
+      <div class="relative">
+        <div class="absolute inset-0 flex items-center">
+          <div class="w-full border-t border-white/20"></div>
+        </div>
+        <div class="relative flex justify-center text-sm">
+          <span class="px-2 bg-gray-950 text-gray-400">Or continue with</span>
+        </div>
+      </div>
+
+      <button
+        id="google-signin"
+        class="w-full px-4 py-3 rounded-lg bg-white text-gray-900 hover:bg-gray-100 font-semibold transition-all flex items-center justify-center space-x-2"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+        </svg>
+        <span>Sign in with Google</span>
+      </button>
+
+      <div class="text-center">
+        <button
+          id="toggle-auth"
+          class="text-sm text-gray-400 hover:text-white transition-colors"
+        >
+          Don't have an account? Sign up
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Welcome Screen -->
+  <div id="welcome-container" class="hidden relative z-10 min-h-screen flex flex-col items-center justify-center p-4">
+    <div class="animate-float mb-8">
+      <img src="https://bgoibd.vercel.app/logo.png" alt="BGOI Logo" class="w-36 h-36">
+    </div>
+    <h1 id="typewriter" class="text-4xl md:text-6xl font-bold text-center bg-gradient-to-r from-purple-400 via-blue-400 to-purple-400 bg-clip-text text-transparent min-h-[80px]"></h1>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-4 right-4 p-4 rounded-lg shadow-lg backdrop-blur-xl z-50"></div>
+
+  <script>
+    // Starfield Background
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const starfield = document.getElementById("starfield");
+    starfield.appendChild(canvas);
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.style.display = "block";
+    const stars = [];
+    const numStars = 200;
+    for (let i = 0; i < numStars; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        radius: Math.random() * 1.5,
+        speed: Math.random() * 0.5 + 0.1,
+        opacity: Math.random() * 0.5 + 0.5,
+      });
+    }
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      stars.forEach((star) => {
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.opacity})`;
+        ctx.fill();
+        star.y += star.speed;
+        if (star.y > canvas.height) {
+          star.y = 0;
+          star.x = Math.random() * canvas.width;
+        }
+      });
+      requestAnimationFrame(animate);
+    }
+    animate();
+    window.addEventListener("resize", () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+
+    // Firebase Configuration
+    const firebaseConfig = {
+      apiKey: "AIzaSyAYsNA0IQNwTc5MoCF6tDqia_lilnz9dn0",
+      authDomain: "boga-c79fc.firebaseapp.com",
+      projectId: "boga-c79fc",
+      storageBucket: "boga-c79fc.firebasestorage.app",
+      messagingSenderId: "334965277424",
+      appId: "1:334965277424:web:b8db1cb7d6577b3a6fb835",
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    // Cloudflare Turnstile Configuration
+    const TURNSTILE_SITE_KEY = "0x4AAAAAACGvciFH045ZM1Kj";
+    let turnstileToken = null;
+    let turnstileWidgetId = null;
+
+    // DOM Elements
+    const loader = document.getElementById("loader");
+    const progressBar = document.getElementById("progress-bar");
+    const authContainer = document.getElementById("auth-container");
+    const welcomeContainer = document.getElementById("welcome-container");
+    const authForm = document.getElementById("auth-form");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const authButton = document.getElementById("auth-button");
+    const authSubtitle = document.getElementById("auth-subtitle");
+    const toggleAuthBtn = document.getElementById("toggle-auth");
+    const googleSigninBtn = document.getElementById("google-signin");
+    const toast = document.getElementById("toast");
+
+    let isSignUp = false;
+
+    // Loading Progress
+    let progress = 0;
+    const loadingInterval = setInterval(() => {
+      progress += Math.random() * 30;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(loadingInterval);
+        setTimeout(checkAuthState, 500);
+      }
+      progressBar.style.width = progress + "%";
+    }, 300);
+
+    // Check Authentication State
+    function checkAuthState() {
+      auth.onAuthStateChanged((user) => {
+        if (user) {
+          showWelcomeScreen(user);
+        } else {
+          showAuthForm();
+        }
+      });
+    }
+
+    // Show Auth Form
+    function showAuthForm() {
+      loader.classList.add("hidden");
+      authContainer.classList.remove("hidden");
+      initTurnstile();
+    }
+
+    // Show Welcome Screen
+    function showWelcomeScreen(user) {
+      loader.classList.add("hidden");
+      welcomeContainer.classList.remove("hidden");
+      const displayName = user.displayName || user.email.split("@")[0];
+      typewriterEffect(`Welcome, ${displayName}!`);
+      setTimeout(() => {
+        window.location.href = "home.html";
+      }, 3000);
+    }
+
+    // Typewriter Effect
+    function typewriterEffect(text) {
+      const element = document.getElementById("typewriter");
+      let index = 0;
+      function type() {
+        if (index < text.length) {
+          element.textContent += text.charAt(index);
+          index++;
+          setTimeout(type, 100);
+        }
+      }
+      type();
+    }
+
+    // Initialize Turnstile
+    function initTurnstile() {
+      if (window.turnstile) {
+        turnstileWidgetId = turnstile.render("#turnstile-widget", {
+          sitekey: TURNSTILE_SITE_KEY,
+          callback: (token) => {
+            turnstileToken = token;
+          },
+          "error-callback": () => {
+            showToast("Verification failed. Please try again.", "error");
+            turnstileToken = null;
+          },
+          "expired-callback": () => {
+            turnstileToken = null;
+          },
+        });
+      } else {
+        setTimeout(initTurnstile, 100);
+      }
+    }
+
+    // Toggle between Sign In and Sign Up
+    toggleAuthBtn.addEventListener("click", () => {
+      isSignUp = !isSignUp;
+      if (isSignUp) {
+        authButton.textContent = "Sign Up";
+        authSubtitle.textContent = "Create your account";
+        toggleAuthBtn.textContent = "Already have an account? Sign in";
+      } else {
+        authButton.textContent = "Sign In";
+        authSubtitle.textContent = "Sign in to continue";
+        toggleAuthBtn.textContent = "Don't have an account? Sign up";
+      }
+      if (turnstileWidgetId !== null) {
+        turnstile.reset(turnstileWidgetId);
+        turnstileToken = null;
+      }
+    });
+
+    // Email/Password Authentication
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!turnstileToken) {
+        showToast("Please complete the verification", "error");
+        return;
+      }
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      authButton.disabled = true;
+      authButton.textContent = isSignUp ? "Creating account..." : "Signing in...";
+      try {
+        if (isSignUp) {
+          const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+          showToast("Account created successfully!", "success");
+          await userCredential.user.updateProfile({
+            displayName: email.split("@")[0],
+          });
+        } else {
+          await auth.signInWithEmailAndPassword(email, password);
+          showToast("Signed in successfully!", "success");
+        }
+      } catch (error) {
+        console.error("Authentication error:", error);
+        let errorMessage = "Authentication failed";
+        switch (error.code) {
+          case "auth/email-already-in-use":
+            errorMessage = "This email is already registered";
+            break;
+          case "auth/invalid-email":
+            errorMessage = "Invalid email address";
+            break;
+          case "auth/weak-password":
+            errorMessage = "Password should be at least 6 characters";
+            break;
+          case "auth/user-not-found":
+            errorMessage = "No account found with this email";
+            break;
+          case "auth/wrong-password":
+            errorMessage = "Incorrect password";
+            break;
+          case "auth/too-many-requests":
+            errorMessage = "Too many attempts. Please try again later";
+            break;
+        }
+        showToast(errorMessage, "error");
+        authButton.disabled = false;
+        authButton.textContent = isSignUp ? "Sign Up" : "Sign In";
+        if (turnstileWidgetId !== null) {
+          turnstile.reset(turnstileWidgetId);
+          turnstileToken = null;
+        }
+      }
+    });
+
+    // Google Sign In
+    googleSigninBtn.addEventListener("click", async () => {
+      if (!turnstileToken) {
+        showToast("Please complete the verification", "error");
+        return;
+      }
+      googleSigninBtn.disabled = true;
+      googleSigninBtn.innerHTML = '<span class="animate-spin">⏳</span> <span>Signing in...</span>';
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await auth.signInWithPopup(provider);
+        showToast("Signed in with Google successfully!", "success");
+      } catch (error) {
+        console.error("Google sign-in error:", error);
+        let errorMessage = "Google sign-in failed";
+        if (error.code === "auth/popup-closed-by-user") {
+          errorMessage = "Sign-in cancelled";
+        } else if (error.code === "auth/popup-blocked") {
+          errorMessage = "Popup blocked. Please allow popups for this site";
+        }
+        showToast(errorMessage, "error");
+        googleSigninBtn.disabled = false;
+        googleSigninBtn.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg><span>Sign in with Google</span>';
+        if (turnstileWidgetId !== null) {
+          turnstile.reset(turnstileWidgetId);
+          turnstileToken = null;
+        }
+      }
+    });
+
+    // Show Toast Notification
+    function showToast(message, type = "info") {
+      toast.textContent = message;
+      toast.className = `fixed top-4 right-4 p-4 rounded-lg shadow-lg backdrop-blur-xl z-50 ${
+        type === "success"
+          ? "bg-green-500/20 border border-green-500/50 text-green-100"
+          : type === "error"
+            ? "bg-red-500/20 border border-red-500/50 text-red-100"
+            : "bg-blue-500/20 border border-blue-500/50 text-blue-100"
+      }`;
+      toast.classList.remove("hidden");
+      setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 4000);
+    }
+  </script>
+</body>
+</html>
